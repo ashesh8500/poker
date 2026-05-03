@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Poker Room</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #050913;
+            --bg-soft: #111629;
+            --surface: rgba(18, 24, 44, 0.85);
+            --surface-strong: rgba(8, 11, 22, 0.9);
+            --card: rgba(255, 255, 255, 0.08);
+            --card-light: rgba(255, 255, 255, 0.18);
+            --text-primary: #f8fafc;
+            --text-muted: #a3b2cc;
+            --accent: #38bdf8;
+            --accent-strong: #0ea5e9;
+            --success: #22c55e;
+            --warning: #f97316;
+            --danger: #ef4444;
+            --glow: 0 20px 40px rgba(0, 0, 0, 0.45);
+            font-size: 16px;
+        }
+
+        body[data-theme="light"] {
+            --bg: #f4f6fb;
+            --bg-soft: #ecf0ff;
+            --surface: rgba(255, 255, 255, 0.92);
+            --surface-strong: rgba(255, 255, 255, 0.98);
+            --card: rgba(15, 23, 42, 0.07);
+            --card-light: rgba(15, 23, 42, 0.12);
+            --text-primary: #0f172a;
+            --text-muted: #475569;
+            --accent: #2563eb;
+            --accent-strong: #1d4ed8;
+            --glow: 0 20px 40px rgba(15, 23, 42, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, rgba(56, 189, 248, 0.15), transparent 45%),
+                        radial-gradient(circle at 20% 20%, rgba(34, 197, 94, 0.18), transparent 30%),
+                        var(--bg);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-shell {
+            width: min(600px, 100%);
+            min-height: 100vh;
+            padding: clamp(16px, 4vw, 32px);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .screen {
+            flex: 1;
+            display: none;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Login */
+        .login-card {
+            background: var(--surface);
+            border-radius: 28px;
+            padding: clamp(24px, 6vw, 40px);
+            width: 100%;
+            box-shadow: var(--glow);
+            backdrop-filter: blur(18px);
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .login-card header {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .login-card h1 {
+            font-size: clamp(1.8rem, 6vw, 2.2rem);
+            font-weight: 700;
+        }
+
+        .login-card p {
+            color: var(--text-muted);
+        }
+
+        .input-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        label {
+            font-size: 0.85rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .input-field {
+            margin-top: 4px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--surface-strong);
+            color: inherit;
+            font-size: 1rem;
+            outline: none;
+            transition: border 0.2s, transform 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .cta-button {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            padding: 16px;
+            background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+            color: #fff;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 12px 30px rgba(14, 165, 233, 0.35);
+        }
+
+        /* Game layout */
+        .game-screen {
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card-panel {
+            background: var(--surface);
+            border-radius: 24px;
+            padding: 18px;
+            box-shadow: var(--glow);
+            backdrop-filter: blur(14px);
+        }
+
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .connection-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--surface-strong);
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .conn-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .conn-dot[data-status="live"] { background: var(--success); }
+        .conn-dot[data-status="connecting"] { background: var(--warning); }
+        .conn-dot[data-status="down"] { background: var(--danger); animation: pulse 1s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.25; }
+            50% { opacity: 1; }
+        }
+
+        .theme-toggle {
+            border: none;
+            background: var(--surface-strong);
+            color: inherit;
+            border-radius: 14px;
+            padding: 10px 14px;
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+
+        .table-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .table-meta {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            padding: 10px 14px;
+            border-radius: 16px;
+            background: var(--card);
+            font-size: 0.9rem;
+        }
+
+        .pill strong { color: var(--accent); }
+
+        .table-area {
+            position: relative;
+            background: radial-gradient(circle at center, rgba(15, 118, 110, 0.95), rgba(2, 44, 34, 0.95));
+            border-radius: 32px;
+            padding: clamp(32px, 6vw, 48px);
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 8px solid rgba(255, 255, 255, 0.08);
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
+        }
+
+        .poker-table {
+            width: clamp(220px, 70vw, 420px);
+            height: clamp(160px, 50vw, 260px);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .community-cards {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            gap: 6px;
+        }
+
+        .card {
+            width: 38px;
+            height: 56px;
+            border-radius: 8px;
+            background: #fff;
+            color: #111;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.25);
+            backface-visibility: hidden;
+        }
+
+        .card.red { color: #b91c1c; }
+
+        .card.hidden {
+            background: #0f2f1f;
+            color: #0f2f1f;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .pot-display {
+            position: absolute;
+            top: 12%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: #fffce1;
+        }
+
+        .pot-amount {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .player-seat {
+            position: absolute;
+            width: 96px;
+            border-radius: 16px;
+            padding: 10px;
+            background: rgba(8, 13, 23, 0.85);
+            color: #fff;
+            text-align: center;
+            font-size: 0.85rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 18px rgba(0, 0, 0, 0.35);
+        }
+
+        .player-seat.me { border-color: var(--accent); }
+        .player-seat.active { box-shadow: 0 0 0 2px var(--accent); }
+        .player-seat.folded { opacity: 0.5; }
+
+        .player-name {
+            font-weight: 600;
+        }
+
+        .player-stack {
+            color: #cbd5f5;
+            font-size: 0.9rem;
+        }
+
+        .player-bet {
+            color: #fef08a;
+            font-size: 0.75rem;
+        }
+
+        .seat-0 { top: -40px; left: 50%; transform: translateX(-50%); }
+        .seat-1 { top: 20px; right: -32px; }
+        .seat-2 { bottom: 20px; right: -32px; }
+        .seat-3 { bottom: -40px; left: 50%; transform: translateX(-50%); }
+        .seat-4 { bottom: 20px; left: -32px; }
+        .seat-5 { top: 20px; left: -32px; }
+
+        @media (max-width: 520px) {
+            .player-seat {
+                width: 82px;
+                padding: 8px;
+                font-size: 0.75rem;
+            }
+            .seat-1, .seat-2 { right: -20px; }
+            .seat-4, .seat-5 { left: -20px; }
+            .card {
+                width: 32px;
+                height: 48px;
+                font-size: 0.8rem;
+            }
+        }
+
+        .players-rail {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            scrollbar-width: none;
+        }
+
+        .players-rail::-webkit-scrollbar { display: none; }
+
+        .player-chip {
+            min-width: 140px;
+            background: var(--card);
+            border-radius: 18px;
+            padding: 12px;
+        }
+
+        .player-chip-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .chip-meta {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .action-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .my-status {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .status-card {
+            flex: 1;
+            min-width: 100px;
+            background: var(--card);
+            border-radius: 16px;
+            padding: 12px;
+        }
+
+        .status-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.08em;
+        }
+
+        .status-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .action-btn {
+            border: none;
+            border-radius: 18px;
+            padding: 16px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .action-btn:disabled {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        .action-btn.check { background: #1e293b; }
+        .action-btn.call { background: #0f766e; }
+        .action-btn.raise { background: #9333ea; }
+        .action-btn.fold { background: #dc2626; }
+
+        .action-btn:active { transform: translateY(1px); }
+
+        .raise-controls {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+            padding: 16px;
+            border-radius: 20px;
+            background: var(--surface-strong);
+            border: 1px solid var(--card);
+        }
+
+        .raise-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .preset-btn {
+            border: none;
+            border-radius: 12px;
+            padding: 10px;
+            background: var(--card);
+            color: inherit;
+            font-size: 0.85rem;
+        }
+
+        .raise-slider { width: 100%; }
+
+        .raise-amount-display {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .chat-toggle {
+            position: fixed;
+            bottom: clamp(20px, 5vw, 32px);
+            right: clamp(20px, 5vw, 32px);
+            z-index: 70;
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            border: none;
+            background: var(--accent);
+            color: #fff;
+            font-size: 1.4rem;
+            box-shadow: var(--glow);
+        }
+
+        .chat-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: min(60vh, 480px);
+            transform: translateY(110%);
+            background: var(--surface);
+            backdrop-filter: blur(18px);
+            border-radius: 32px 32px 0 0;
+            box-shadow: 0 -20px 40px rgba(0, 0, 0, 0.35);
+            transition: transform 0.3s ease;
+            z-index: 60;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-panel.open { transform: translateY(0); }
+
+        .chat-messages {
+            flex: 1;
+            padding: 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .chat-message {
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: var(--card);
+            font-size: 0.9rem;
+        }
+
+        .chat-message strong { color: var(--accent); }
+
+        .chat-input {
+            padding: 16px;
+            border-top: 1px solid var(--card);
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            border-radius: 14px;
+            border: none;
+            padding: 14px;
+            background: var(--surface-strong);
+            color: inherit;
+        }
+
+        .chat-input button {
+            border: none;
+            border-radius: 14px;
+            padding: 0 18px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .waiting-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 80;
+        }
+
+        .waiting-overlay.visible { display: flex; }
+
+        .waiting-message {
+            background: var(--surface);
+            padding: 32px;
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: var(--glow);
+        }
+
+        .waiting-message h3 { margin-bottom: 8px; }
+
+        @media (min-width: 640px) {
+            .action-buttons {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app-shell">
+        <section id="loginScreen" class="screen active">
+            <div class="login-card">
+                <header>
+                    <p>Private table</p>
+                    <h1>Join the Room</h1>
+                    <p>Play face-to-face with instant chip tracking on any phone.</p>
+                </header>
+                <div class="input-stack">
+                    <div>
+                        <label for="playerName">Display Name</label>
+                        <input class="input-field" type="text" id="playerName" placeholder="E.g. Jordan" maxlength="20">
+                    </div>
+                    <div>
+                        <label for="buyIn">Starting Stack</label>
+                        <input class="input-field" type="number" id="buyIn" min="100" value="1000">
+                    </div>
+                    <button class="cta-button" onclick="joinGame()">Enter Table</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="gameScreen" class="screen game-screen">
+            <div class="card-panel top-bar">
+                <div class="brand">Poker Room</div>
+                <div class="connection-pill">
+                    <span class="conn-dot" id="connStatus" data-status="connecting"></span>
+                    <span id="connStatusText">Connecting…</span>
+                </div>
+                <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">🌙</button>
+            </div>
+
+            <div class="card-panel table-wrapper">
+                <div class="table-meta">
+                    <div class="pill">Pot: <strong id="potAmount">$0</strong></div>
+                    <div class="pill">Street: <strong id="roundName">Waiting</strong></div>
+                    <div class="pill" id="turnIndicator">Waiting</div>
+                </div>
+                <div class="table-area">
+                    <div class="pot-display">
+                        <div class="pot-amount" id="centerPot">$0</div>
+                        <div class="street-name" id="streetName">Waiting</div>
+                    </div>
+                    <div class="poker-table" id="pokerTable"></div>
+                </div>
+                <div class="players-rail" id="playersRail"></div>
+            </div>
+
+            <div class="card-panel action-panel">
+                <div class="my-status">
+                    <div class="status-card">
+                        <div class="status-label">Stack</div>
+                        <div class="status-value" id="myStack">$0</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Bet</div>
+                        <div class="status-value" id="myBet">$0</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">To Call</div>
+                        <div class="status-value" id="toCall">$0</div>
+                    </div>
+                </div>
+
+                <div class="raise-controls" id="raiseControls">
+                    <div class="raise-buttons">
+                        <button class="preset-btn" onclick="setRaiseAmount('min')">Min</button>
+                        <button class="preset-btn" onclick="setRaiseAmount('2x')">2x Pot</button>
+                        <button class="preset-btn" onclick="setRaiseAmount('pot')">Pot</button>
+                        <button class="preset-btn" onclick="setRaiseAmount('allin')">All in</button>
+                    </div>
+                    <div class="raise-amount-display" id="raiseAmount">$0</div>
+                    <input type="range" id="raiseSlider" class="raise-slider" min="0" max="1000" value="0">
+                    <div class="action-buttons" style="margin-top: 4px;">
+                        <button class="action-btn raise" onclick="confirmRaise()">Confirm</button>
+                        <button class="action-btn fold" onclick="cancelRaise()">Cancel</button>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="action-btn check" id="checkBtn" onclick="playerAction('check')">Check</button>
+                    <button class="action-btn call" id="callBtn" onclick="playerAction('call')">Call</button>
+                    <button class="action-btn raise" id="raiseBtn" onclick="showRaiseControls()">Raise</button>
+                    <button class="action-btn fold" id="foldBtn" onclick="playerAction('fold')">Fold</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <button class="chat-toggle" id="chatToggle" onclick="toggleChat()">💬</button>
+
+    <section class="chat-panel" id="chatPanel">
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input">
+            <input type="text" id="chatInput" placeholder="Say something" maxlength="200">
+            <button onclick="sendChatMessage()">Send</button>
+        </div>
+    </section>
+
+    <div class="waiting-overlay" id="waitingOverlay">
+        <div class="waiting-message">
+            <h3 id="waitingTitle">Waiting for Showdown</h3>
+            <p id="waitingText">The admin will determine the winner</p>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const ui = {
+                login: document.getElementById('loginScreen'),
+                game: document.getElementById('gameScreen'),
+                chatPanel: document.getElementById('chatPanel'),
+                chatToggle: document.getElementById('chatToggle'),
+                chatMessages: document.getElementById('chatMessages'),
+                chatInput: document.getElementById('chatInput'),
+                raiseControls: document.getElementById('raiseControls'),
+                raiseSlider: document.getElementById('raiseSlider'),
+                raiseAmount: document.getElementById('raiseAmount'),
+                pokerTable: document.getElementById('pokerTable'),
+                playersRail: document.getElementById('playersRail'),
+                waitingOverlay: document.getElementById('waitingOverlay'),
+                connDot: document.getElementById('connStatus'),
+                connText: document.getElementById('connStatusText')
+            };
+
+            const state = {
+                playerId: null,
+                game: null,
+                me: null
+            };
+
+            const connection = createConnection(handleMessage);
+            connection.connect();
+
+            function joinGame() {
+                const name = document.getElementById('playerName').value.trim();
+                const buyIn = parseInt(document.getElementById('buyIn').value, 10);
+                if (!name || !Number.isFinite(buyIn) || buyIn < 100) {
+                    alert('Please enter a valid name (max 20 chars) and buy-in of 100+');
+                    return;
+                }
+                connection.send({ action: 'join', name, cash: buyIn });
+            }
+
+            function createConnection(onMessage) {
+                let ws = null;
+                let retry = 0;
+                let intentionalClose = false;
+                const queue = [];
+
+                const url = () => {
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    return `${protocol}//${window.location.host}/ws`;
+                };
+
+                const setStatus = (status, text) => {
+                    ui.connDot.dataset.status = status;
+                    ui.connText.textContent = text;
+                };
+
+                const flush = () => {
+                    while (queue.length && ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(queue.shift());
+                    }
+                };
+
+                const connect = () => {
+                    setStatus('connecting', 'Connecting…');
+                    ws = new WebSocket(url());
+                    ws.onopen = () => {
+                        setStatus('live', 'Connected');
+                        retry = 0;
+                        if (state.playerId) {
+                            ws.send(JSON.stringify({ type: 'reconnect', playerId: state.playerId }));
+                        }
+                        flush();
+                    };
+                    ws.onmessage = (event) => {
+                        try {
+                            const payload = JSON.parse(event.data);
+                            onMessage(payload);
+                        } catch (err) {
+                            console.error('Invalid WS payload', err);
+                        }
+                    };
+                    ws.onerror = () => ws?.close();
+                    ws.onclose = () => {
+                        if (intentionalClose) return;
+                        setStatus('down', 'Reconnecting…');
+                        const timeout = Math.min(6000, 800 * Math.pow(1.6, retry++));
+                        setTimeout(connect, timeout);
+                    };
+                };
+
+                const send = (payload) => {
+                    const data = JSON.stringify(payload);
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(data);
+                    } else {
+                        queue.push(data);
+                    }
+                };
+
+                const close = () => {
+                    intentionalClose = true;
+                    ws?.close();
+                };
+
+                return { connect, send, close };
+            }
+
+            function handleMessage(msg) {
+                switch (msg.type) {
+                    case 'joined':
+                        state.playerId = msg.player.id;
+                        ui.login.classList.remove('active');
+                        ui.game.classList.add('active');
+                        if (msg.state) {
+                            updateGameState(msg.state);
+                        }
+                        break;
+                    case 'state':
+                        updateGameState(msg.state);
+                        if (msg.state && Array.isArray(msg.state.messages)) {
+                            hydrateChat(msg.state.messages);
+                        }
+                        break;
+                    case 'chat':
+                        addChatMessage(msg.message);
+                        break;
+                    case 'error':
+                        alert(msg.message);
+                        break;
+                }
+            }
+
+            function hydrateChat(messages) {
+                ui.chatMessages.innerHTML = '';
+                messages.forEach(addChatMessage);
+            }
+
+            function addChatMessage(msg) {
+                if (!msg) return;
+                const el = document.createElement('div');
+                el.className = 'chat-message';
+                const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                el.innerHTML = `<strong>${msg.player_name}</strong><br>${msg.message}<div style="font-size:0.75rem;color:var(--text-muted);">${time}</div>`;
+                ui.chatMessages.appendChild(el);
+                ui.chatMessages.scrollTop = ui.chatMessages.scrollHeight;
+            }
+
+            function updateGameState(game) {
+                if (!game) return;
+                state.game = game;
+                state.me = game.players.find(p => p.id === state.playerId) || null;
+                if (!state.me) return;
+
+                document.getElementById('potAmount').textContent = `$${game.pot}`;
+                document.getElementById('centerPot').textContent = `$${game.pot}`;
+                document.getElementById('roundName').textContent = game.street || 'Waiting';
+                document.getElementById('streetName').textContent = game.street || 'Waiting';
+                document.getElementById('myStack').textContent = `$${state.me.stack}`;
+                document.getElementById('myBet').textContent = `$${state.me.bet}`;
+                const toCall = Math.max(0, game.current_bet - state.me.bet);
+                document.getElementById('toCall').textContent = `$${toCall}`;
+
+                const isMyTurn = state.me.seat === game.current_seat && !game.waiting_showdown;
+                updateActionButtons(isMyTurn, toCall);
+                updateTurnIndicator(isMyTurn, game);
+                updateTable(game);
+                updateWaitingState(game);
+            }
+
+            function updateTurnIndicator(isMyTurn, game) {
+                const el = document.getElementById('turnIndicator');
+                if (isMyTurn) {
+                    el.textContent = 'Your turn';
+                    el.style.background = 'rgba(34,197,94,0.15)';
+                } else {
+                    const current = game.players.find(p => p.seat === game.current_seat);
+                    el.textContent = current ? `${current.name}'s turn` : 'Waiting';
+                    el.style.background = 'var(--card)';
+                }
+            }
+
+            function updateWaitingState(game) {
+                const overlay = ui.waitingOverlay;
+                if (game.waiting_showdown) {
+                    overlay.classList.add('visible');
+                    document.getElementById('waitingTitle').textContent = 'Waiting for Showdown';
+                } else if (game.current_seat === state.me.seat) {
+                    overlay.classList.remove('visible');
+                } else {
+                    overlay.classList.remove('visible');
+                }
+            }
+
+            function updateActionButtons(isMyTurn, toCall) {
+                const buttons = ['checkBtn', 'callBtn', 'raiseBtn', 'foldBtn'];
+                buttons.forEach(id => document.getElementById(id).disabled = !isMyTurn);
+                document.getElementById('checkBtn').style.display = toCall === 0 ? 'block' : 'none';
+                document.getElementById('callBtn').textContent = toCall === 0 ? 'Call' : `Call $${toCall}`;
+                if (!isMyTurn) {
+                    cancelRaise();
+                }
+            }
+
+            function updateTable(game) {
+                ui.pokerTable.innerHTML = '';
+                const potCards = document.createElement('div');
+                potCards.className = 'community-cards';
+                (game.community_cards || []).forEach(card => {
+                    potCards.appendChild(renderCard(card));
+                });
+                ui.pokerTable.appendChild(potCards);
+
+                const sorted = [...game.players].sort((a, b) => a.seat - b.seat).slice(0, 6);
+                sorted.forEach((player, idx) => {
+                    const seat = document.createElement('div');
+                    seat.className = `player-seat seat-${idx}`;
+                    if (player.id === state.playerId) seat.classList.add('me');
+                    if (player.folded) seat.classList.add('folded');
+                    if (player.seat === game.current_seat) seat.classList.add('active');
+
+                    const cardContainer = document.createElement('div');
+                    cardContainer.style.display = 'flex';
+                    cardContainer.style.justifyContent = 'center';
+                    cardContainer.style.gap = '4px';
+                    if (player.hole_cards) {
+                        player.hole_cards.forEach(card => {
+                            const hidden = player.id !== state.playerId && !game.waiting_showdown;
+                            cardContainer.appendChild(renderCard(card, hidden));
+                        });
+                    }
+
+                    const name = document.createElement('div');
+                    name.className = 'player-name';
+                    name.textContent = player.name;
+                    const stack = document.createElement('div');
+                    stack.className = 'player-stack';
+                    stack.textContent = `$${player.stack}`;
+                    const bet = document.createElement('div');
+                    bet.className = 'player-bet';
+                    bet.textContent = player.bet ? `Bet $${player.bet}` : '';
+
+                    seat.appendChild(cardContainer);
+                    seat.appendChild(name);
+                    seat.appendChild(stack);
+                    seat.appendChild(bet);
+                    ui.pokerTable.appendChild(seat);
+                });
+
+                ui.playersRail.innerHTML = '';
+                game.players.forEach(player => {
+                    const chip = document.createElement('div');
+                    chip.className = 'player-chip';
+                    const header = document.createElement('div');
+                    header.className = 'player-chip-header';
+                    header.innerHTML = `<span>${player.name}</span><span>#${player.seat}</span>`;
+                    const meta = document.createElement('div');
+                    meta.className = 'chip-meta';
+                    const status = player.folded ? 'Folded' : player.in_hand ? 'In hand' : 'Waiting';
+                    meta.innerHTML = `<span>${status}</span><span>$${player.stack}</span>`;
+                    chip.appendChild(header);
+                    chip.appendChild(meta);
+                    ui.playersRail.appendChild(chip);
+                });
+            }
+
+            function renderCard(card, hidden = false) {
+                const el = document.createElement('div');
+                el.className = 'card';
+                if (hidden) {
+                    el.classList.add('hidden');
+                    return el;
+                }
+                if (card.suit === '♥' || card.suit === '♦') {
+                    el.classList.add('red');
+                }
+                el.innerHTML = `<div>${card.rank}</div><div>${card.suit}</div>`;
+                return el;
+            }
+
+            function playerAction(action) {
+                if (!state.playerId) return;
+                connection.send({ action, playerId: state.playerId });
+            }
+
+            function showRaiseControls() {
+                if (!state.game) return;
+                ui.raiseControls.style.display = 'flex';
+                const max = state.me ? state.me.stack : 0;
+                ui.raiseSlider.max = max;
+                ui.raiseSlider.min = Math.min(10, max);
+                ui.raiseSlider.value = ui.raiseSlider.min;
+                updateRaiseDisplay();
+            }
+
+            function cancelRaise() {
+                ui.raiseControls.style.display = 'none';
+            }
+
+            function setRaiseAmount(type) {
+                const slider = ui.raiseSlider;
+                const pot = state.game ? state.game.pot : 0;
+                let amount = parseInt(slider.min, 10) || 0;
+                if (!state.me) return;
+                switch (type) {
+                    case '2x':
+                        amount = Math.min(state.game.current_bet * 2, state.me.stack);
+                        break;
+                    case 'pot':
+                        amount = Math.min(pot + state.game.current_bet, state.me.stack);
+                        break;
+                    case 'allin':
+                        amount = state.me.stack;
+                        break;
+                    default:
+                        amount = parseInt(slider.min, 10) || 0;
+                }
+                slider.value = amount;
+                updateRaiseDisplay();
+            }
+
+            function updateRaiseDisplay() {
+                ui.raiseAmount.textContent = `$${ui.raiseSlider.value}`;
+            }
+
+            function confirmRaise() {
+                const amount = parseInt(ui.raiseSlider.value, 10);
+                if (!state.playerId || !Number.isFinite(amount)) return;
+                connection.send({ action: 'bet', playerId: state.playerId, amount });
+                cancelRaise();
+            }
+
+            function toggleTheme() {
+                const next = document.body.dataset.theme === 'light' ? 'dark' : 'light';
+                document.body.dataset.theme = next;
+                document.getElementById('themeToggle').textContent = next === 'light' ? '🌙' : '☀️';
+            }
+
+            function toggleChat() {
+                ui.chatPanel.classList.toggle('open');
+                ui.chatToggle.textContent = ui.chatPanel.classList.contains('open') ? '✕' : '💬';
+                if (ui.chatPanel.classList.contains('open')) {
+                    setTimeout(() => ui.chatInput.focus(), 120);
+                }
+            }
+
+            function sendChatMessage() {
+                const message = ui.chatInput.value.trim();
+                if (!message || !state.playerId) return;
+                connection.send({ action: 'chat', playerId: state.playerId, message });
+                ui.chatInput.value = '';
+            }
+
+            ui.raiseSlider.addEventListener('input', updateRaiseDisplay);
+            ui.chatInput.addEventListener('keydown', (evt) => {
+                if (evt.key === 'Enter') {
+                    evt.preventDefault();
+                    sendChatMessage();
+                }
+            });
+
+            window.joinGame = joinGame;
+            window.playerAction = playerAction;
+            window.showRaiseControls = showRaiseControls;
+            window.cancelRaise = cancelRaise;
+            window.setRaiseAmount = setRaiseAmount;
+            window.confirmRaise = confirmRaise;
+            window.toggleTheme = toggleTheme;
+            window.toggleChat = toggleChat;
+            window.sendChatMessage = sendChatMessage;
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin - Poker Table</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; display: grid; place-items: start center; padding: 16px; gap: 16px; }
+    .card { width: min(900px, 100%); border: 1px solid #ccc; border-radius: 12px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.06); background: #fff; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, button, select { font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #bbb; }
+    button.primary { background: #2563eb; color: white; border: none; }
+    h1, h2, h3 { margin: 8px 0; }
+    .players { width: 100%; border-collapse: collapse; }
+    .players th, .players td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+    .pill { border-radius: 999px; padding: 4px 10px; background: #eef; display: inline-block; }
+    .stack { font-weight: 600; }
+    .muted { opacity: .7; }
+    details > summary { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Admin - Poker Table</h1>
+
+    <div class="row">
+      <button id="newHand" class="primary">Start New Hand</button>
+      <button id="reset" title="Clears the whole table (players and stacks)">Reset Table</button>
+      <div>Pot: <span id="pot" class="stack">0</span></div>
+      <div class="pill">Current bet: <span id="currentBet">0</span></div>
+    </div>
+
+    <h3>Players</h3>
+    <table class="players" id="players"></table>
+
+    <details>
+      <summary>Showdown / Award Pot</summary>
+      <div class="row" style="margin-top:8px">
+        <input id="winners" placeholder="Winner names comma-separated" />
+        <input id="split" type="number" placeholder="Split equally? leave blank for equal" />
+        <button id="awardBtn">Award Pot</button>
+      </div>
+      <div class="muted">Tip: leave split blank to split equally among winners; otherwise enter a number per winner separated by commas to specify shares (will be normalized).</div>
+    </details>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let ws;
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/admin/ws`);
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'state') render(msg.state);
+      };
+      ws.onclose = () => setTimeout(connect, 1000);
+    }
+
+    function render(state) {
+      $('pot').textContent = state.pot;
+      $('currentBet').textContent = state.current_bet;
+      const table = $('players');
+      table.innerHTML = '<tr><th>Name</th><th>Stack</th><th>Bet</th><th>Status</th><th>Actions</th></tr>';
+      state.players.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.name}</td><td>${p.stack}</td><td>${p.bet}</td><td>${p.folded ? 'Folded' : 'Active'}</td>`;
+        const tdAct = document.createElement('td');
+        const add = (label, handler) => { const b=document.createElement('button'); b.textContent=label; b.onclick=handler; b.style.marginRight='6px'; tdAct.appendChild(b); };
+        add('+5', ()=> send('adjust_stack', {playerId: p.id, delta: 5}));
+        add('-5', ()=> send('adjust_stack', {playerId: p.id, delta: -5}));
+        add('Kick', ()=> send('kick', {playerId: p.id}));
+        tr.appendChild(tdAct);
+        table.appendChild(tr);
+      });
+    }
+
+    function send(action, payload={}) {
+      ws.send(JSON.stringify({action, ...payload}));
+    }
+
+    $('newHand').onclick = () => send('new_hand');
+    $('reset').onclick = () => send('reset');
+    $('awardBtn').onclick = () => {
+      const names = $('winners').value.split(',').map(s=>s.trim()).filter(Boolean);
+      const splitRaw = $('split').value.trim();
+      const shares = splitRaw ? splitRaw.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x) && x>0) : null;
+      send('award', {winners: names, shares});
+    };
+
+    connect();
+  </script>
+</body>
+</html>
+

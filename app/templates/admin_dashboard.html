@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Poker Admin</title>
+    <style>
+        :root {
+            font-size: 16px;
+            --bg: #030712;
+            --surface: rgba(13, 19, 33, 0.9);
+            --surface-strong: rgba(7, 10, 18, 0.95);
+            --card: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 255, 255, 0.12);
+            --text: #f8fafc;
+            --text-muted: #8b98b7;
+            --accent: #38bdf8;
+            --accent-strong: #0ea5e9;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --radius-lg: 28px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, rgba(56, 189, 248, 0.25), transparent 45%),
+                        radial-gradient(circle at 20% 20%, rgba(34, 197, 94, 0.18), transparent 30%),
+                        var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: clamp(16px, 4vw, 32px);
+        }
+
+        .admin-shell {
+            max-width: 1200px;
+            margin: 0 auto 80px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            padding: clamp(18px, 4vw, 28px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+        }
+
+        .hero {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+        }
+
+        .hero h1 {
+            font-size: clamp(1.6rem, 4vw, 2.2rem);
+            font-weight: 700;
+        }
+
+        .connection-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            border-radius: 999px;
+            background: var(--surface-strong);
+        }
+
+        .connection-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .connection-dot.live { background: var(--success); }
+        .connection-dot.down { background: var(--danger); animation: pulse 1s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.25; }
+            50% { opacity: 1; }
+        }
+
+        .grid {
+            display: grid;
+            gap: 18px;
+        }
+
+        .grid.two {
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        }
+
+        .controls-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 16px;
+            padding: 14px;
+            font-weight: 600;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .btn-primary { background: linear-gradient(120deg, var(--accent), var(--accent-strong)); }
+        .btn-success { background: #16a34a; }
+        .btn-info { background: #0ea5e9; }
+        .btn-warning { background: #f97316; }
+        .btn-danger { background: #dc2626; }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        input, select {
+            width: 100%;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--surface-strong);
+            color: inherit;
+            padding: 10px 12px;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .stat-card {
+            background: var(--surface-strong);
+            border-radius: 18px;
+            padding: 12px;
+        }
+
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .table-visual {
+            text-align: center;
+        }
+
+        .visual-table {
+            position: relative;
+            margin-top: 18px;
+            width: 100%;
+            height: 280px;
+            border-radius: 140px;
+            background: radial-gradient(circle at center, rgba(15, 118, 110, 0.95), rgba(2, 44, 34, 0.95));
+            border: 8px solid rgba(255, 255, 255, 0.08);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .visual-pot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.45);
+            padding: 12px 20px;
+            border-radius: 16px;
+        }
+
+        .visual-player {
+            position: absolute;
+            width: 90px;
+            border-radius: 16px;
+            padding: 8px;
+            background: rgba(3, 7, 18, 0.85);
+            text-align: center;
+            font-size: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .players-table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+
+        th {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .player-status {
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .player-status.active { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+        .player-status.folded { background: rgba(249, 115, 22, 0.16); color: #fdba74; }
+        .player-status.eliminated { background: rgba(148, 163, 184, 0.16); color: #cbd5f5; }
+
+        .player-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .player-action-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            color: #fff;
+        }
+
+        .winner-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .winner-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .winner-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 14px;
+            background: var(--surface-strong);
+        }
+
+        .chat-area, .log-area {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .chat-messages, .log-container {
+            min-height: 180px;
+            max-height: 260px;
+            overflow-y: auto;
+            background: var(--surface-strong);
+            border-radius: 18px;
+            padding: 14px;
+        }
+
+        .chat-message, .log-entry {
+            padding: 10px;
+            border-radius: 12px;
+            background: var(--card);
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .chat-input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .seat-manager-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.75);
+            display: none;
+            align-items: flex-end;
+            z-index: 80;
+        }
+
+        .seat-manager-backdrop.open { display: flex; }
+
+        .seat-manager {
+            background: var(--surface);
+            border-radius: 28px 28px 0 0;
+            width: 100%;
+            max-height: 80vh;
+            padding: 24px;
+            overflow-y: auto;
+        }
+
+        .seat-item {
+            padding: 14px;
+            border-radius: 16px;
+            border: 1px dashed var(--border);
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .seat-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .seat-controls button {
+            border: none;
+            border-radius: 10px;
+            padding: 6px 10px;
+            background: var(--card);
+            color: inherit;
+        }
+
+        @media (min-width: 900px) {
+            .grid.two-table {
+                grid-template-columns: 1.2fr 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            body { padding-bottom: 120px; }
+            .hero { flex-direction: column; align-items: flex-start; }
+            table th, table td { padding: 8px 6px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-shell">
+        <header class="card hero">
+            <div>
+                <p style="color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.2em; font-size: 0.75rem;">Host Console</p>
+                <h1>Table Control Center</h1>
+                <p style="color: var(--text-muted);">Stay in sync with the room, even from your phone.</p>
+            </div>
+            <div class="connection-pill">
+                <span class="connection-dot" id="connDot"></span>
+                <span id="connText">Connecting…</span>
+            </div>
+        </header>
+
+        <section class="card">
+            <h2 style="margin-bottom: 12px;">Game Actions</h2>
+            <div class="controls-buttons">
+                <button class="btn btn-success" onclick="startNewHand()">Start New Hand</button>
+                <button class="btn btn-info" onclick="nextStreet()">Advance Street</button>
+                <button class="btn btn-warning" onclick="pauseGame()">Pause (FYI)</button>
+                <button class="btn btn-danger" onclick="resetTable()">Reset Table</button>
+            </div>
+
+            <div class="settings-grid">
+                <div>
+                    <label for="tableName">Table Name</label>
+                    <input type="text" id="tableName" placeholder="Friday Night" />
+                </div>
+                <div>
+                    <label for="smallBlind">Small Blind</label>
+                    <input type="number" id="smallBlind" min="1" value="5" />
+                </div>
+                <div>
+                    <label for="bigBlind">Big Blind</label>
+                    <input type="number" id="bigBlind" min="1" value="10" />
+                </div>
+                <div>
+                    <label for="minRaise">Min Raise</label>
+                    <input type="number" id="minRaise" min="1" value="5" />
+                </div>
+            </div>
+            <div style="margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap;">
+                <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+                <button class="btn btn-info" style="background: #6366f1;" onclick="addTestPlayer()">Add Player</button>
+                <button class="btn" style="background: rgba(99, 102, 241, 0.2); color: #c7d2fe;" onclick="toggleSeatManager()">Manage Seats</button>
+            </div>
+
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalPlayers">0</div>
+                    <div style="color: var(--text-muted);">Players</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="activePlayers">0</div>
+                    <div style="color: var(--text-muted);">Active</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="handCount">0</div>
+                    <div style="color: var(--text-muted);">Hands</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalPotAwarded">$0</div>
+                    <div style="color: var(--text-muted);">Total Awarded</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid two-table">
+            <article class="card table-visual">
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <div class="stat-card" style="flex: 1;">
+                        <div style="color: var(--text-muted);">Pot</div>
+                        <div class="stat-value" id="potDisplay">$0</div>
+                    </div>
+                    <div class="stat-card" style="flex: 1;">
+                        <div style="color: var(--text-muted);">Street</div>
+                        <div class="stat-value" id="streetDisplay">Waiting</div>
+                    </div>
+                    <div class="stat-card" style="flex: 1;">
+                        <div style="color: var(--text-muted);">Current Bet</div>
+                        <div class="stat-value" id="currentBetDisplay">$0</div>
+                    </div>
+                    <div class="stat-card" style="flex: 1;">
+                        <div style="color: var(--text-muted);">Turn</div>
+                        <div class="stat-value" id="turnDisplay">-</div>
+                    </div>
+                </div>
+                <div class="visual-table" id="visualTable">
+                    <div class="visual-pot">
+                        <div style="font-size: 2rem; font-weight: 700;" id="visualPot">$0</div>
+                        <div id="visualStreet">Waiting</div>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
+                    <h2>Players</h2>
+                </div>
+                <div class="players-table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Seat</th>
+                                <th>Name</th>
+                                <th>Stack</th>
+                                <th>Bet</th>
+                                <th>Hands</th>
+                                <th>Wins</th>
+                                <th>Total $</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="playersTableBody"></tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <section class="grid two">
+            <article class="card winner-panel">
+                <div id="waitingPanel">
+                    <h2>Waiting for showdown</h2>
+                    <p style="color: var(--text-muted);">Automatically switches when players finish betting.</p>
+                </div>
+                <div id="showdownPanel" style="display: none;">
+                    <h2>Choose Winner(s)</h2>
+                    <div class="winner-list" id="winnerSelection"></div>
+                    <button class="btn btn-success" onclick="awardPot()">Award Pot</button>
+                </div>
+            </article>
+
+            <article class="card chat-area">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Table Chat</h2>
+                </div>
+                <div class="chat-messages" id="adminChatMessages"></div>
+                <div class="chat-input-group">
+                    <input type="text" id="adminChatInput" placeholder="Coach the table…">
+                    <button class="btn btn-primary" onclick="sendAdminChat()">Send</button>
+                </div>
+            </article>
+        </section>
+
+        <section class="card log-area">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Event Log</h2>
+                <small style="color: var(--text-muted);">Latest first</small>
+            </div>
+            <div class="log-container" id="logContainer"></div>
+        </section>
+    </div>
+
+    <div class="seat-manager-backdrop" id="seatManager">
+        <div class="seat-manager">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h2>Seat Manager</h2>
+                <button class="btn btn-danger" style="padding: 8px 12px;" onclick="cancelSeatOrder()">Close</button>
+            </div>
+            <div id="seatList"></div>
+            <div style="display: flex; gap: 12px; margin-top: 18px;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="applySeatOrder()">Apply Order</button>
+                <button class="btn" style="flex: 1; background: rgba(255,255,255,0.08);" onclick="toggleSeatManager()">Dismiss</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const ui = {
+                connDot: document.getElementById('connDot'),
+                connText: document.getElementById('connText'),
+                seatManager: document.getElementById('seatManager'),
+                seatList: document.getElementById('seatList'),
+                chatInput: document.getElementById('adminChatInput'),
+                chatMessages: document.getElementById('adminChatMessages'),
+                logContainer: document.getElementById('logContainer')
+            };
+
+            const state = {
+                snapshot: null,
+                ws: null
+            };
+
+            const connection = createConnection(handleMessage);
+            connection.connect();
+
+            function createConnection(onMessage) {
+                let ws = null;
+                let retry = 0;
+                const endpoint = () => {
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    return `${protocol}//${window.location.host}/admin/ws`;
+                };
+
+                const setStatus = (status, text) => {
+                    ui.connDot.className = `connection-dot ${status}`;
+                    ui.connText.textContent = text;
+                };
+
+                const connect = () => {
+                    setStatus('connecting', 'Connecting…');
+                    ws = new WebSocket(endpoint());
+                    ws.onopen = () => {
+                        retry = 0;
+                        setStatus('live', 'Connected');
+                        addLog('Connected to server');
+                    };
+                    ws.onmessage = (event) => {
+                        try {
+                            const msg = JSON.parse(event.data);
+                            onMessage(msg);
+                        } catch (err) {
+                            console.error('Invalid payload', err);
+                        }
+                    };
+                    ws.onclose = () => {
+                        setStatus('down', 'Reconnecting…');
+                        addLog('Connection lost');
+                        const timeout = Math.min(6000, 800 * Math.pow(1.5, retry++));
+                        setTimeout(connect, timeout);
+                    };
+                    state.ws = ws;
+                };
+
+                const send = (payload) => {
+                    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                        state.ws.send(JSON.stringify(payload));
+                    }
+                };
+
+                return { connect, send };
+            }
+
+            function handleMessage(msg) {
+                if (msg.type === 'state') {
+                    updateState(msg.state);
+                } else if (msg.type === 'chat') {
+                    addAdminChatMessage(msg.message);
+                }
+            }
+
+            function updateState(gameState) {
+                state.snapshot = gameState;
+                document.getElementById('potDisplay').textContent = `$${gameState.pot}`;
+                document.getElementById('visualPot').textContent = `$${gameState.pot}`;
+                document.getElementById('streetDisplay').textContent = gameState.street || 'Waiting';
+                document.getElementById('visualStreet').textContent = gameState.street || 'Waiting';
+                document.getElementById('currentBetDisplay').textContent = `$${gameState.current_bet}`;
+                const currentPlayer = gameState.players.find(p => p.seat === gameState.current_seat);
+                document.getElementById('turnDisplay').textContent = currentPlayer ? currentPlayer.name : '-';
+
+                document.getElementById('totalPlayers').textContent = gameState.players.length;
+                document.getElementById('activePlayers').textContent = gameState.players.filter(p => !p.folded && p.in_hand).length;
+                document.getElementById('handCount').textContent = gameState.hand_number;
+                const totalWon = gameState.players.reduce((sum, p) => sum + (p.total_winnings || 0), 0);
+                document.getElementById('totalPotAwarded').textContent = `$${totalWon}`;
+
+                if (gameState.settings) {
+                    document.getElementById('tableName').value = gameState.settings.table_name;
+                    document.getElementById('smallBlind').value = gameState.settings.small_blind;
+                    document.getElementById('bigBlind').value = gameState.settings.big_blind;
+                    document.getElementById('minRaise').value = gameState.settings.min_increment;
+                }
+
+                updatePlayersTable(gameState.players, gameState);
+                updateVisualTable(gameState);
+
+                if (gameState.messages) {
+                    ui.chatMessages.innerHTML = '';
+                    gameState.messages.slice(-20).forEach(addAdminChatMessage);
+                }
+
+                if (gameState.waiting_showdown) {
+                    document.getElementById('showdownPanel').style.display = 'block';
+                    document.getElementById('waitingPanel').style.display = 'none';
+                    updateWinnerSelection(gameState.players);
+                } else {
+                    document.getElementById('showdownPanel').style.display = 'none';
+                    document.getElementById('waitingPanel').style.display = 'block';
+                }
+            }
+
+            function updatePlayersTable(players, gameState) {
+                const tbody = document.getElementById('playersTableBody');
+                tbody.innerHTML = '';
+                const sorted = [...players].sort((a, b) => a.seat - b.seat);
+                sorted.forEach(player => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>#${player.seat}</strong>${player.seat === gameState.dealer_seat ? ' ⭕' : ''}</td>
+                        <td>${player.name}</td>
+                        <td>$${player.stack}</td>
+                        <td>$${player.bet}</td>
+                        <td>${player.hands_played || 0}</td>
+                        <td>${player.wins || 0}</td>
+                        <td>$${player.total_winnings || 0}</td>
+                        <td></td>
+                        <td></td>
+                    `;
+                    const statusCell = row.children[7];
+                    const badge = document.createElement('span');
+                    badge.className = 'player-status';
+                    if (player.eliminated) {
+                        badge.textContent = 'Eliminated';
+                        badge.classList.add('eliminated');
+                    } else if (player.folded) {
+                        badge.textContent = 'Folded';
+                        badge.classList.add('folded');
+                    } else {
+                        badge.textContent = 'Active';
+                        badge.classList.add('active');
+                    }
+                    statusCell.appendChild(badge);
+
+                    const actionCell = row.children[8];
+                    actionCell.className = 'player-actions';
+                    actionCell.innerHTML = `
+                        <button class="player-action-btn" style="background:#0ea5e9;" onclick="adjustStack('${player.id}', 100)">+100</button>
+                        <button class="player-action-btn" style="background:#f97316;" onclick="adjustStack('${player.id}', -100)">-100</button>
+                        <button class="player-action-btn" style="background:#dc2626;" onclick="kickPlayer('${player.id}')">Kick</button>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                if (ui.seatManager.classList.contains('open')) {
+                    updateSeatList();
+                }
+            }
+
+            function updateVisualTable(gameState) {
+                const table = document.getElementById('visualTable');
+                table.querySelectorAll('.visual-player').forEach(el => el.remove());
+                const positions = [
+                    { top: '-30px', left: '50%', transform: 'translateX(-50%)' },
+                    { top: '30px', right: '-30px' },
+                    { bottom: '30px', right: '-30px' },
+                    { bottom: '-30px', left: '50%', transform: 'translateX(-50%)' },
+                    { bottom: '30px', left: '-30px' },
+                    { top: '30px', left: '-30px' }
+                ];
+                gameState.players.slice(0, 6).forEach((player, idx) => {
+                    const el = document.createElement('div');
+                    el.className = 'visual-player';
+                    if (player.seat === gameState.current_seat) {
+                        el.style.borderColor = '#fbbf24';
+                        el.style.borderWidth = '2px';
+                    }
+                    if (player.folded) {
+                        el.style.opacity = '0.5';
+                    }
+                    const pos = positions[idx] || { top: '10px', left: '10px' };
+                    Object.assign(el.style, pos);
+                    el.innerHTML = `
+                        <div style="font-weight:600;">${player.name}</div>
+                        <div>$${player.stack}</div>
+                        ${player.seat === gameState.dealer_seat ? '<div>Dealer</div>' : ''}
+                    `;
+                    table.appendChild(el);
+                });
+            }
+
+            function updateWinnerSelection(players) {
+                const list = document.getElementById('winnerSelection');
+                list.innerHTML = '';
+                players.filter(p => !p.folded && p.in_hand).forEach(player => {
+                    const item = document.createElement('label');
+                    item.className = 'winner-item';
+                    item.innerHTML = `
+                        <input type="checkbox" value="${player.name}" style="width:18px; height:18px;">
+                        <div>
+                            <div>${player.name}</div>
+                            <small style="color: var(--text-muted);">Stack $${player.stack}</small>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
+            }
+
+            function addAdminChatMessage(message) {
+                if (!message) return;
+                const div = document.createElement('div');
+                div.className = 'chat-message';
+                const time = new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                div.innerHTML = `<strong>${message.player_name}:</strong> ${message.message}<br><small style="color: var(--text-muted);">${time}</small>`;
+                ui.chatMessages.appendChild(div);
+                ui.chatMessages.scrollTop = ui.chatMessages.scrollHeight;
+            }
+
+            function addLog(message) {
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `<strong>${new Date().toLocaleTimeString()}:</strong> ${message}`;
+                ui.logContainer.prepend(entry);
+                while (ui.logContainer.children.length > 30) {
+                    ui.logContainer.removeChild(ui.logContainer.lastChild);
+                }
+            }
+
+            ui.chatInput.addEventListener('keydown', (evt) => {
+                if (evt.key === 'Enter') {
+                    sendAdminChat();
+                }
+            });
+
+            window.startNewHand = () => sendAction('new_hand');
+            window.nextStreet = () => sendAction('force_next_street');
+            window.pauseGame = () => addLog('Pause requested (manual).');
+            window.resetTable = () => {
+                if (confirm('Reset table and clear all stacks?')) {
+                    sendAction('reset');
+                }
+            };
+            window.saveSettings = () => {
+                const settings = {
+                    table_name: document.getElementById('tableName').value,
+                    small_blind: parseInt(document.getElementById('smallBlind').value, 10),
+                    big_blind: parseInt(document.getElementById('bigBlind').value, 10),
+                    min_increment: parseInt(document.getElementById('minRaise').value, 10)
+                };
+                sendAction('update_settings', { settings });
+                addLog('Settings updated');
+            };
+            window.addTestPlayer = () => {
+                const name = prompt('Player name');
+                const stack = parseInt(prompt('Starting stack') || '1000', 10);
+                if (name) {
+                    sendAction('add_player', { name, cash: stack });
+                }
+            };
+            window.adjustStack = (playerId, delta) => sendAction('adjust_stack', { playerId, delta });
+            window.kickPlayer = (playerId) => {
+                if (confirm('Remove this player?')) {
+                    sendAction('kick', { playerId });
+                }
+            };
+            window.awardPot = () => {
+                const winners = Array.from(document.querySelectorAll('#winnerSelection input:checked')).map(cb => cb.value);
+                if (!winners.length) {
+                    alert('Pick at least one winner');
+                    return;
+                }
+                sendAction('award', { winners });
+                addLog(`Pot awarded to ${winners.join(', ')}`);
+            };
+            window.sendAdminChat = () => {
+                const message = ui.chatInput.value.trim();
+                if (!message) return;
+                sendAction('chat', { message });
+                ui.chatInput.value = '';
+            };
+
+            function sendAction(action, payload = {}) {
+                connection.send({ action, ...payload });
+            }
+
+            window.toggleSeatManager = () => {
+                ui.seatManager.classList.toggle('open');
+                if (ui.seatManager.classList.contains('open')) {
+                    updateSeatList();
+                }
+            };
+
+            window.cancelSeatOrder = () => {
+                ui.seatManager.classList.remove('open');
+            };
+
+            window.applySeatOrder = () => {
+                const items = Array.from(document.querySelectorAll('#seatList .seat-item'));
+                const seats = items.map((item, index) => ({ playerId: item.dataset.playerId, seat: index }));
+                sendAction('reorder_seats', { seats });
+                ui.seatManager.classList.remove('open');
+                addLog('Seat order updated');
+            };
+
+            function updateSeatList() {
+                if (!state.snapshot) return;
+                ui.seatList.innerHTML = '';
+                const sorted = [...state.snapshot.players].sort((a, b) => a.seat - b.seat);
+                sorted.forEach((player, index) => {
+                    const row = document.createElement('div');
+                    row.className = 'seat-item';
+                    row.dataset.playerId = player.id;
+                    row.innerHTML = `
+                        <div>
+                            <strong>Seat ${index + 1}</strong><br>
+                            <small style="color: var(--text-muted);">${player.name} · $${player.stack}</small>
+                        </div>
+                        <div class="seat-controls">
+                            <button onclick="movePlayerUp('${player.id}')">↑</button>
+                            <button onclick="movePlayerDown('${player.id}')">↓</button>
+                        </div>
+                    `;
+                    ui.seatList.appendChild(row);
+                });
+            }
+            window.updateSeatList = updateSeatList;
+
+            window.movePlayerUp = (playerId) => swapSeat(playerId, -1);
+            window.movePlayerDown = (playerId) => swapSeat(playerId, 1);
+
+            function swapSeat(playerId, delta) {
+                if (!state.snapshot) return;
+                const sorted = [...state.snapshot.players].sort((a, b) => a.seat - b.seat);
+                const index = sorted.findIndex(p => p.id === playerId);
+                const target = sorted[index + delta];
+                if (!target) return;
+                sendAction('change_seat', { playerId, seat: target.seat });
+            }
+        })();
+    </script>
+</body>
+</html>

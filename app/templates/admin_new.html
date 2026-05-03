@@ -1,0 +1,191 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin - Poker Table</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #8b5cf6;
+      --primary-hover: #7c3aed;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      --gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #1e293b;
+        --surface-2: #334155;
+        --surface-3: #475569;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #475569;
+      }
+    }
+    *{box-sizing:border-box}
+    body{font-family:'Inter',system-ui,-apple-system,sans-serif;margin:0;background:var(--gradient);min-height:100vh;color:var(--text);display:flex;justify-content:flex-start;align-items:center;flex-direction:column;padding:20px}
+    .container{width:100%;max-width:1000px;display:flex;flex-direction:column;gap:20px}
+    .card{background:var(--surface);border-radius:16px;padding:20px;border:1px solid var(--border);box-shadow:var(--shadow-lg)}
+    h1,h2{margin:0 0 8px 0}
+    .grid{display:grid;gap:16px}
+    .grid-2{grid-template-columns:1fr 1fr}
+    @media(max-width:800px){.grid-2{grid-template-columns:1fr}}
+    label{font-weight:600;font-size:.9rem}
+    input,button{font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--border);background:var(--surface);color:var(--text)}
+    button{cursor:pointer}
+    .btn{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .btn:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .muted{color:var(--text-muted)}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Admin - Poker Table</h1>
+      <div class="row">
+        <button id="newHand" class="btn">Start New Hand</button>
+        <button id="reset">Reset Table</button>
+        <span class="badge">Pot: <strong id="pot">0</strong></span>
+        <span class="badge">Current bet: <strong id="currentBet">0</strong></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="grid grid-2">
+        <div>
+          <label>Table name</label>
+          <input id="tableName" placeholder="Poker Table" />
+        </div>
+        <div>
+          <label>Currency symbol</label>
+          <input id="currency" placeholder="$" maxlength="3" />
+        </div>
+        <div>
+          <label>Small blind</label>
+          <input id="sb" type="number" min="1" />
+        </div>
+        <div>
+          <label>Big blind</label>
+          <input id="bb" type="number" min="1" />
+        </div>
+        <div>
+          <label>Min increment</label>
+          <input id="inc" type="number" min="1" />
+        </div>
+        <div class="row" style="margin-top:26px">
+          <label><input type="checkbox" id="allowRenames" /> Allow renames</label>
+          <button id="saveSettings" class="btn">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Players</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input id="newPlayerName" placeholder="Name" />
+        <input id="newPlayerCash" placeholder="Stack" type="number" min="0" />
+        <button id="addPlayer" class="btn">Add Player</button>
+      </div>
+      <table id="players"></table>
+      <div class="muted">Tip: You can set exact stack, rename (if allowed), kick, or adjust by +/-10.</div>
+    </div>
+
+    <div class="card">
+      <h2>Showdown / Award Pot</h2>
+      <div class="row">
+        <input id="winners" placeholder="Winner names comma-separated" />
+        <input id="split" type="text" placeholder="Split shares e.g. 2,1 (optional)" />
+        <button id="awardBtn" class="btn">Award Pot</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let ws; let current = null;
+
+    function connect(){
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/admin/ws`);
+      ws.onmessage = ev => { const msg = JSON.parse(ev.data); if (msg.type === 'state') { current = msg.state; render(msg.state); } };
+      ws.onclose = () => setTimeout(connect, 1000);
+    }
+
+    function render(state){
+      $('pot').textContent = state.pot;
+      $('currentBet').textContent = state.current_bet;
+      // settings
+      $('tableName').value = state.settings.table_name;
+      $('currency').value = state.settings.currency;
+      $('sb').value = state.settings.small_blind;
+      $('bb').value = state.settings.big_blind;
+      $('inc').value = state.settings.min_increment;
+      $('allowRenames').checked = !!state.settings.allow_renames;
+      // players
+      const t = $('players');
+      t.innerHTML = '<tr><th>Name</th><th>Stack</th><th>Bet</th><th>Status</th><th>Actions</th></tr>';
+      state.players.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><input value="${p.name}" data-id="${p.id}" class="rename" style="width:140px" /></td>
+                        <td><input type="number" value="${p.stack}" data-id="${p.id}" class="setstack" style="width:120px" /></td>
+                        <td>${p.bet}</td>
+                        <td>${p.folded ? 'Folded' : 'Active'}</td>`;
+        const td = document.createElement('td');
+        const mk = (label, handler, cls='') => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.style.marginRight='6px'; b.onclick = handler; return b; };
+        td.appendChild(mk('+10', () => send('adjust_stack', {playerId: p.id, delta: 10})));
+        td.appendChild(mk('-10', () => send('adjust_stack', {playerId: p.id, delta: -10})));
+        td.appendChild(mk('Kick', () => send('kick', {playerId: p.id})));
+        tr.appendChild(td);
+        t.appendChild(tr);
+      });
+      // hook rename/setstack
+      t.querySelectorAll('.rename').forEach(inp => { inp.onchange = () => send('rename_player', {playerId: inp.dataset.id, name: inp.value}); });
+      t.querySelectorAll('.setstack').forEach(inp => { inp.onchange = () => send('set_stack', {playerId: inp.dataset.id, stack: parseInt(inp.value,10)||0}); });
+    }
+
+    function send(action, payload={}){ ws.send(JSON.stringify({action, ...payload})); }
+
+    $('newHand').onclick = () => send('new_hand');
+    $('reset').onclick = () => send('reset');
+    $('awardBtn').onclick = () => {
+      const names = $('winners').value.split(',').map(s=>s.trim()).filter(Boolean);
+      const splitRaw = $('split').value.trim();
+      const shares = splitRaw ? splitRaw.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x) && x>0) : null;
+      send('award', {winners: names, shares});
+    };
+    $('saveSettings').onclick = () => {
+      send('update_settings', {settings: {
+        table_name: $('tableName').value,
+        currency: $('currency').value,
+        small_blind: parseInt($('sb').value,10)||1,
+        big_blind: parseInt($('bb').value,10)||1,
+        min_increment: parseInt($('inc').value,10)||1,
+        allow_renames: $('allowRenames').checked,
+      }});
+    };
+    $('addPlayer').onclick = () => {
+      const name = $('newPlayerName').value.trim();
+      const cash = parseInt($('newPlayerCash').value, 10);
+      if (!name || isNaN(cash) || cash < 0) return;
+      send('add_player', {name, cash});
+      $('newPlayerName').value=''; $('newPlayerCash').value='';
+    };
+
+    connect();
+  </script>
+</body>
+</html>
+
